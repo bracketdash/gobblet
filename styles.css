@@ -1,0 +1,185 @@
+/* Gobblet Gobblers Helper: only what's particular to this app.
+   The frame, controls, pieces and the turn line come from Playset (playset.css). */
+
+/* Three sizes of piece, set per place: the board and the hands use different scales. */
+.size-1 { --ps-dot-size: var(--s1); }
+.size-2 { --ps-dot-size: var(--s2); }
+.size-3 { --ps-dot-size: var(--s3); }
+
+/* ---------- board ---------- */
+
+.board {
+  --cell: 98px;
+  --s1: 32px;
+  --s2: 54px;
+  --s3: 78px;
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-line);
+  border-radius: var(--ps-radius-lg);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, var(--cell));
+  margin: 0 auto;
+  padding: 6px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  width: fit-content;
+}
+
+.square {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line-strong);
+  border-radius: var(--ps-radius);
+  box-shadow: var(--ps-shadow-sm);
+  display: grid;
+  height: var(--cell);
+  place-items: center;
+  position: relative;
+  transition: background-color var(--ps-ease), border-color var(--ps-ease), opacity var(--ps-ease);
+  width: var(--cell);
+}
+
+/* The top piece and a suggested piece share the middle of the square. */
+.square > .ps-dot {
+  grid-area: 1 / 1;
+  transition: box-shadow var(--ps-ease), transform var(--ps-ease);
+}
+
+.square:hover:not(:disabled) {
+  background: var(--ps-surface-2);
+}
+
+.square:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+/* Where a picked-up piece can go. */
+.square.target {
+  background: color-mix(in srgb, var(--ps-accent) 9%, var(--ps-surface));
+  border-color: var(--ps-accent-line);
+}
+
+/* A piece picked up is lifted a little. */
+.picked > .ps-dot {
+  box-shadow: 0 6px 12px rgb(0 0 0 / 0.22);
+  transform: translateY(-4px);
+}
+
+.square.picked {
+  background: var(--ps-accent-soft);
+  border-color: var(--ps-accent);
+}
+
+.board.editing .square {
+  border-color: var(--ps-accent);
+  border-style: dashed;
+}
+
+.square.dim > .ps-dot {
+  opacity: 0.45;
+}
+
+/* What's hidden under the top piece, in a corner: one small dot each. */
+.under {
+  align-items: center;
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: var(--ps-radius-round);
+  display: flex;
+  gap: 3px;
+  padding: 3px 4px;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+
+.under > .ps-dot {
+  --ps-dot-size: 9px;
+  box-shadow: none;
+}
+
+/* ---------- help ---------- */
+
+.hint {
+  margin: var(--ps-space-4) 6px 0;
+  min-height: 2.8em;
+  text-align: center;
+}
+
+/* ---------- the pieces in hand ---------- */
+
+.hands {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ps-space-3);
+  margin-top: var(--ps-space-4);
+}
+
+.hand > .ps-label {
+  display: block;
+  margin: 0 0 var(--ps-space-2);
+  text-align: center;
+}
+
+.slots {
+  --s1: 18px;
+  --s2: 28px;
+  --s3: 40px;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.slot {
+  align-items: center;
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-line);
+  border-radius: var(--ps-radius);
+  display: flex;
+  height: 50px;
+  justify-content: center;
+  transition: background-color var(--ps-ease), border-color var(--ps-ease);
+  width: 50px;
+}
+
+.slot:hover:not(:disabled) {
+  background: var(--ps-surface-3);
+}
+
+.slot:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+/* Not this player's turn: their pieces wait. */
+.slot:disabled:not(.used) > .ps-dot {
+  opacity: 0.55;
+}
+
+/* Already on the board: an outline where it was. */
+.slot.used > .ps-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ps-line-strong);
+}
+
+.slot.picked {
+  background: var(--ps-accent-soft);
+  border-color: var(--ps-accent);
+}
+
+/* ---------- tools ---------- */
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ps-space-2);
+  justify-content: center;
+  margin-top: var(--ps-space-4);
+}
+
+/* Larger screens: the hands sit beside the board, so they start at the top of their pane. */
+@media (min-width: 960px) {
+  .ps-pane > .hands { margin-top: 0; }
+}
