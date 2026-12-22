@@ -103,6 +103,11 @@ function plain(state, toMove, asker, depth) {
   eq("three large of one color is too many", G.normalize({ b: board("o3", "o3", "o3", "", "", "", "", "", "") }), start);
   check("isBoard", G.isBoard(start.b) && !G.isBoard("x".repeat(27)));
   eq("the winner is worked out again", G.normalize({ b: board("b1", "b1", "b2", "", "", "", "", "", ""), w: "o" }).w, "b");
+  // One move can leave both players with a line: the one who didn't move wins, orange or blue.
+  const twoLines = G.getNextState(G.stateFor(board("b1", "b2", "b1o2", "", "", "", "o3", "o1", "")), 1, move(2, 2, 8)).state;
+  eq("orange shows blue's line while making its own: blue wins", twoLines.w, "b");
+  eq("and still has when the state is read back", G.normalize(twoLines), twoLines);
+  eq("both lines on a board set by hand: the player to move wins", [G.stateFor(twoLines.b, 1).w, G.stateFor(twoLines.b, 2).w], ["o", "b"]);
   eq("whose turn a board looks like", [G.playerToMove(start.b), G.playerToMove(playAll([hand(1, 0)]).state.b)], [1, 2]);
 
   /* ---------- the scorer ---------- */

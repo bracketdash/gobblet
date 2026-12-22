@@ -24,7 +24,27 @@ const current = (minnie) => {
 };
 
 /** What the board shows: the game, or the board being edited. */
-const shown = (minnie) => (editing ? { state: G.stateFor(editing.b), player: editing.player } : current(minnie));
+const shown = (minnie) => (editing ? { state: G.stateFor(editing.b, editing.player), player: editing.player } : current(minnie));
+
+/* ---------- the keyboard's place ---------- */
+
+// A square can't hold the keyboard's focus while it's disabled (once played, or on MinnieMax's
+// turn), so the last one used with the keyboard is remembered, and gets the focus back.
+let keyboardAt = null;
+boardEl.addEventListener("keydown", (e) => { keyboardAt = e.target; });
+document.addEventListener("focusin", (e) => { if (keyboardAt) keyboardAt = boardEl.contains(e.target) ? e.target : null; });
+document.addEventListener("pointerdown", () => { keyboardAt = null; });
+
+/** If the focus was lost from the board, give it to the nearest square that can take it. */
+function keepKeyboardPlace(els, cols) {
+  const at = els.indexOf(keyboardAt);
+  const now = document.activeElement;
+  if (at < 0 || (now && now !== document.body && !now.disabled)) return;
+  const far = (i) => Math.hypot(Math.floor(i / cols) - Math.floor(at / cols), (i % cols) - (at % cols));
+  let to = -1;
+  els.forEach((el, i) => { if (!el.disabled && el.tabIndex >= 0 && (to < 0 || far(i) < far(to))) to = i; });
+  if (to >= 0) els[to].focus({ preventScroll: true });
+}
 
 /* ---------- drawing ---------- */
 
@@ -34,7 +54,6 @@ function build() {
     el.type = "button";
     el.className = "ps-plain square";
     el.dataset.i = i;
-    el.setAttribute("role", "gridcell");
     boardEl.appendChild(el);
     return el;
   });
@@ -133,12 +152,13 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${COLOR_CLASS[s]}"></span>${G.NAMES[s]} to move`;
 
   hintEl.textContent = hintText(state, player, over, !minnie.shouldShowBestMove(), aiTurn);
-  // Not disabled on MinnieMax's turn: a side with no move at all has to hand the turn over.
   turnEl.textContent = G.NAMES[G.symbolOf(G.other(player))] + "'s turn instead";
+  turnEl.disabled = aiTurn;
   editEl.textContent = editing ? "Done" : "Edit board";
   editEl.disabled = aiTurn;
   editEl.classList.toggle("ps-btn--primary", !!editing);
   clearEl.hidden = !editing;
+  keepKeyboardPlace(squares, 3);
 }
 
 function hintText(state, player, over, playing, aiTurn) {
@@ -161,7 +181,7 @@ function hintText(state, player, over, playing, aiTurn) {
   const mine = Math.ceil(plies / 2);
   if (kind === "win") return mine === 1 ? `${me} wins with the ringed move.` : `Best move: the ringed piece to the ringed square. ${me} can force a win in ${mine} moves.`;
   if (kind === "lose") return `${them} can force a win from here. The ringed move holds out longest.`;
-  return `Best move, looking ${scores[0].depth} moves ahead: the ringed piece to the ringed square.`;
+  return `Best move, looking ${scores[0].depth === 1 ? "1 move" : `${scores[0].depth} moves`} ahead: the ringed piece to the ringed square.`;
 }
 
 /* ---------- thinking ---------- */
@@ -254,8 +274,9 @@ function stopEditing(minnie) {
   const { state, player: was } = current(minnie);
   editing = null;
   picked = null;
-  if (b !== state.b) minnie.pushState(G.stateFor(b), player);
-  else if (player !== was) minnie.replaceState(state, player);
+  if (b !== state.b) minnie.pushState(G.stateFor(b, player), player);
+  else if (player !== was) minnie.replaceState(G.stateFor(b, player), player);
+  else if (minnie.isAiTurn()) minnie.replaceState(state, player); // nothing changed, but MinnieMax was given this side meanwhile
   else think(minnie); // nothing changed: just show the advice again
 }
 
@@ -278,7 +299,7 @@ new MinnieMax({
   getMoves: ({ state, player }) => G.getMoves(state, player),
   getNextState: ({ state, player, move }) => G.getNextState(state, player, move),
   getStateScore: ({ state, player, movesRemaining }) => G.getStateScore(state, player, movesRemaining),
-  isGameOver: ({ state }) => G.isOver(state),
+  isGameOver: ({ state }) => !!editing || G.isOver(state), // MinnieMax waits while the board is being edited
   getStateKey: ({ state, player }) => state.b + player,
   isValidState: ({ state }) => !!state && G.isBoard(state.b),
   onChange: ({ minnie }) => {

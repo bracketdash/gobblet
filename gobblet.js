@@ -140,11 +140,12 @@
     return { state: { b, w: winnerAfter(b, s) }, player: other(player) };
   }
 
-  /** A state for a board set by hand, with the winner worked out (both lines: called for orange). */
-  function stateFor(b) {
-    const o = linesOf(b, "o").length > 0;
-    const bl = linesOf(b, "b").length > 0;
-    return { b, w: o ? "o" : bl ? "b" : "" };
+  /**
+   * A state for a board set by hand with `player` to move, the winner worked out. The other
+   * player made the last move, so if both have a line, the player to move wins.
+   */
+  function stateFor(b, player = 1) {
+    return { b, w: winnerAfter(b, symbolOf(other(player))) };
   }
 
   /** Is this a board that can happen: 27 slots, and no more than two of each size each? */
@@ -153,9 +154,13 @@
     return hand(b, "o").every((n) => n >= 0) && hand(b, "b").every((n) => n >= 0);
   }
 
-  /** A saved state from an older or broken copy: keep what makes sense, or start fresh. */
+  /**
+   * A saved state from an older or broken copy: keep what makes sense, or start fresh.
+   * A winner who has a line stays the winner, as one move can leave both players with one.
+   */
   function normalize(state) {
     if (!state || typeof state !== "object" || !isBoard(state.b)) return initialState();
+    if ((state.w === "o" || state.w === "b") && linesOf(state.b, state.w).length) return { b: state.b, w: state.w };
     return stateFor(state.b);
   }
 
@@ -197,12 +202,10 @@
     return out("o") > out("b") ? 2 : 1;
   }
 
-  const sameMove = (a, b) => !!a && !!b && a.from === b.from && a.size === b.size && a.to === b.to;
-
   const api = {
     SQUARES, SIZES, PER_SIZE, WIN, NAMES, SIZE_NAMES, LINES, initialState, topSize, topOwner, tops, stack, hand,
     linesOf, isOver, fits, getMoves, winnerAfter, apply, isLegal, getNextState, stateFor, isBoard, normalize,
-    promise, getStateScore, outcome, playerToMove, sameMove, symbolOf, other, otherSymbol,
+    promise, getStateScore, outcome, playerToMove, symbolOf, other, otherSymbol,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Gobblet = api;
