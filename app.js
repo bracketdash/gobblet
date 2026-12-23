@@ -322,6 +322,7 @@ build();
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
+  forceHighlight: "This helper is for finding good moves. It isn't a replacement for Gobblet Gobblers, so the best move always shows. To play without it, get the real game.",
   initialState: G.initialState(),
   getMoves: ({ state, player }) => G.getMoves(state, player),
   getNextState: ({ state, player, move }) => G.getNextState(state, player, move),
