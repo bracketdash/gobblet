@@ -43,7 +43,7 @@
 /* The top piece and a suggested piece share the middle of the square. */
 .square > .ps-dot {
   grid-area: 1 / 1;
-  transition: box-shadow var(--ps-ease), transform var(--ps-ease);
+  /* No fades here: a piece that moves would still be changing color on its way. */
 }
 
 .square:hover:not(:disabled) {
@@ -80,6 +80,9 @@
 .square.dim > .ps-dot {
   opacity: 0.45;
 }
+
+/* Nothing there to show. */
+.square > .none { display: none; }
 
 /* What's hidden under the top piece, in a corner: one small dot each. */
 .under {

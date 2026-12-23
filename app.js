@@ -39,6 +39,7 @@ function build() {
     el.type = "button";
     el.className = "ps-plain square";
     el.dataset.i = i;
+    el.innerHTML = '<span></span><span></span><span class="under" aria-hidden="true"></span>'; // the suggested piece, the piece on top, what's hidden
     boardEl.appendChild(el);
     return el;
   });
@@ -84,12 +85,12 @@ function render(minnie) {
     const isPicked = picked && picked.from === i;
     const isSource = showBest && !picked && best.from === i;
     const isTarget = showBest && best.to === i;
-    let html = "";
+    const [ghostEl, topEl, underEl] = el.children;
     // A suggested piece is drawn behind what's there now, so a piece it would cover still shows.
-    if (isTarget) html += `<span class="ps-dot ps-dot--ghost ghost ${COLOR_CLASS[s]} size-${best.size} is-suggested"></span>`;
-    if (top) html += `<span class="ps-dot piece ${COLOR_CLASS[top.owner]} size-${top.size}${won.has(i) ? " is-won" : ""}${isSource ? " is-suggested" : ""}"></span>`;
-    if (under.length) html += `<span class="under" aria-hidden="true">${under.map((p) => `<span class="ps-dot ${COLOR_CLASS[p.owner]}"></span>`).join("")}</span>`;
-    el.innerHTML = html;
+    ghostEl.className = isTarget ? `ps-dot ps-dot--ghost ghost ${COLOR_CLASS[s]} size-${best.size} is-suggested` : "none";
+    topEl.className = top ? `ps-dot piece ${COLOR_CLASS[top.owner]} size-${top.size}${won.has(i) ? " is-won" : ""}${isSource ? " is-suggested" : ""}` : "none";
+    underEl.classList.toggle("none", !under.length);
+    underEl.innerHTML = under.map((p) => `<span class="ps-dot ${COLOR_CLASS[p.owner]}"></span>`).join("");
     el.classList.toggle("picked", !!isPicked);
     el.classList.toggle("last", !!last && (i === last.to || i === last.from));
     el.classList.toggle("target", targets.has(i));
@@ -108,13 +109,14 @@ function render(minnie) {
 
   // The hands: what each player still has to put on the board. Of a pair, the first goes first.
   for (const owner of ["o", "b"]) {
-    const left = G.hand(minnie.editing ? minnie.editing.state.b : b, owner).slice();
+    // How many of each size are out: those are the first of their pair.
+    const out = G.hand(minnie.editing ? minnie.editing.state.b : b, owner).map((n) => G.PER_SIZE - n);
     let pickedShown = false;
     let suggestedShown = false;
     slots[owner].forEach((el) => {
       const size = Number(el.dataset.size);
-      const has = left[size - 1] > 0;
-      if (has) left[size - 1]--;
+      const has = out[size - 1] <= 0;
+      if (!has) out[size - 1]--;
       el.classList.toggle("used", !has);
       el.disabled = !has || !(minnie.editing || (owner === s && !over && !aiTurn));
       const isPicked = has && !pickedShown && !!picked && picked.from === -1 && picked.size === size && picked.owner === owner;
@@ -167,6 +169,72 @@ function hintText(minnie, state, player, over, playing, aiTurn) {
   return `Best move, looking ${scores[0].depth === 1 ? "1 move" : `${scores[0].depth} moves`} ahead: the ringed piece to the ringed square.`;
 }
 
+/* ---------- showing a move happen ---------- */
+
+/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
+const rate = () => window.AnimationSpeed?.rate() ?? 1;
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let played = null; // the move just tapped in, for animate()
+let seen = null;   // the last step drawn, so only a new move is animated
+let moving = [];   // the animations running now
+
+function run(el, frames, options) {
+  const a = el.animate(frames, { fill: "backwards", ...options });
+  a.playbackRate = rate();
+  moving.push(a);
+  return a;
+}
+
+/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
+function stopMoving() {
+  moving.forEach((a) => a.cancel());
+  moving = [];
+}
+
+/**
+ * Show the last move happening: the piece slides from the hand or its old square, showing what it hid
+ * there as it leaves, and covers what's on the new one as it lands. The board underneath is already up
+ * to date. Only for a new move, not for Undo, editing or a reload.
+ */
+function animate(minnie) {
+  const { history } = minnie;
+  const now = history[history.length - 1], before = history[history.length - 2];
+  if (now === seen) return; // only a setting changed
+  const isNew = !!before && before === seen, mine = played;
+  seen = now;
+  played = null;
+  stopMoving();
+  if (!isNew || isCalm()) return;
+  const move = mine || G.lastMove(history);
+  if (!move) return; // the board was edited, or the turn handed over
+  const s = G.symbolOf(before.player), SLIDE = 440;
+  const [, piece, under] = squares[move.to].children;
+  const middle = (el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width };
+  };
+  // From the hand, it's the slot that's just emptied: the last one used of that size.
+  const from = move.from >= 0 ? squares[move.from] : slots[s].filter((el) => +el.dataset.size === move.size && el.classList.contains("used")).pop().firstChild;
+  const a = middle(from), z = middle(piece), zoom = z.width / piece.offsetWidth; // Playset makes everything bigger on a big screen
+  const size = move.from >= 0 ? 1 : a.width / z.width; // the pieces in hand are drawn smaller
+  run(piece, [
+    { transform: `translate(${(a.x - z.x) / zoom}px, ${(a.y - z.y) / zoom}px) scale(${size})`, zIndex: 5 },
+    { transform: "none", zIndex: 5 },
+  ], { duration: SLIDE, easing: "ease-in-out" });
+
+  // What it's about to cover stays in sight until it's there.
+  const covered = G.stack(G.normalize(before.state).b, move.to).pop();
+  if (covered) {
+    const el = document.createElement("span");
+    el.className = `ps-dot covered ${COLOR_CLASS[covered.owner]} size-${covered.size}`;
+    squares[move.to].append(el);
+    const wait = run(el, [{ opacity: 1 }, { opacity: 1 }], { duration: SLIDE - 40, fill: "both" });
+    wait.onfinish = wait.oncancel = () => el.remove();
+    run(under, [{ opacity: 0 }, {}], { delay: SLIDE, duration: 160 });
+  }
+  minnie.minMoveTime = (SLIDE + 300) / rate(); // MinnieMax's next move waits for this one to play out
+}
+
 /* ---------- thinking ---------- */
 
 function think(minnie) {
@@ -186,6 +254,7 @@ function play(minnie, move) {
   if (minnie.editing || minnie.isAiTurn() || minnie.isDrawByRepetition() || !G.isLegal(state, player, move)) return false;
   picked = null;
   const next = G.getNextState(state, player, move);
+  played = move;
   minnie.pushState(next.state, next.player); // onChange thinks about the new board
   return true;
 }
@@ -263,6 +332,7 @@ new MinnieMax({
   onChange: ({ minnie }) => {
     if (!minnie.editing) picked = null; // the board was redrawn, so a picked-up piece goes back
     think(minnie);
+    animate(minnie);
   },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
@@ -277,6 +347,7 @@ new MinnieMax({
     }
     undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => switchTurn(minnie));
+    editEl.addEventListener("click", stopMoving);
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
       if (!minnie.editing) return;

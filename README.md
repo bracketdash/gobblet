@@ -1,7 +1,7 @@
 # Gobblet Gobblers Helper
 
 1. Go here: https://bracketdash.github.io/gobblet/
-2. Play the game as normal: tap a piece (one in your hand, or one of yours on top of a stack), then the square it goes to. A bigger piece can cover a smaller one, anyone's. Tap a piece again to put it back. Orange goes first. The last move is marked in yellow, where the piece was and where it went.
+2. Play the game as normal: tap a piece (one in your hand, or one of yours on top of a stack), then the square it goes to. A bigger piece can cover a smaller one, anyone's. Tap a piece again to put it back. Orange goes first. The piece slides over, showing what it hid as it leaves. The last move is marked in yellow, where the piece was and where it went. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the pieces just change places.)
 3. See the best next move: the piece to play is ringed, and a faint, ringed piece shows where it goes, with a forced win (and how soon) when MinnieMax can see one.
 4. Pieces hidden under others show as small dots in the corner of their square, so you don't lose track of them.
 5. To match a game already in progress, tap Edit board. Tap a piece from either side, then a square to put it there; tap a square with nothing picked up to take its top piece off. Tap Done when the board matches yours. Switch whose turn it is at any time and undo moves (on a phone, with the arrow beside whose turn it is).
