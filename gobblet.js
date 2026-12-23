@@ -202,10 +202,22 @@
     return out("o") > out("b") ? 2 : 1;
   }
 
+  /**
+   * The move that led to the last step of a game, to mark it on the board. null when there isn't one
+   * to show: a new game, or a board that was edited.
+   */
+  function lastMove(history) {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return null;
+    const state = normalize(before.state);
+    const move = getMoves(state, before.player).find((m) => getNextState(state, before.player, m).state.b === now.state.b);
+    return move || null;
+  }
+
   const api = {
     SQUARES, SIZES, PER_SIZE, WIN, NAMES, SIZE_NAMES, LINES, initialState, topSize, topOwner, tops, stack, hand,
     linesOf, isOver, fits, getMoves, winnerAfter, apply, isLegal, getNextState, stateFor, isBoard, normalize,
-    promise, getStateScore, outcome, playerToMove, symbolOf, other, otherSymbol,
+    promise, getStateScore, outcome, playerToMove, symbolOf, other, otherSymbol, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Gobblet = api;

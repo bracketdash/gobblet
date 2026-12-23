@@ -5,6 +5,7 @@ const COLOR_CLASS = { o: "ps-dot--orange", b: "ps-dot--blue" };
 const boardEl = document.getElementById("board");
 const statusEl = document.getElementById("status");
 const hintEl = document.getElementById("hint");
+const undoEl = document.getElementById("undo");
 const turnEl = document.getElementById("switch-turn");
 const editEl = document.getElementById("edit");
 const clearEl = document.getElementById("clear");
@@ -74,6 +75,8 @@ function render(minnie) {
     for (let to = 0; to < G.SQUARES; to++) if (to !== picked.from && G.fits(minnie.editing ? minnie.editing.state.b : b, picked.size, to)) targets.add(to);
   }
 
+  const last = minnie.editing ? null : G.lastMove(minnie.history);
+
   squares.forEach((el, i) => {
     const pile = G.stack(b, i);
     const top = pile[pile.length - 1];
@@ -88,12 +91,15 @@ function render(minnie) {
     if (under.length) html += `<span class="under" aria-hidden="true">${under.map((p) => `<span class="ps-dot ${COLOR_CLASS[p.owner]}"></span>`).join("")}</span>`;
     el.innerHTML = html;
     el.classList.toggle("picked", !!isPicked);
+    el.classList.toggle("last", !!last && (i === last.to || i === last.from));
     el.classList.toggle("target", targets.has(i));
     el.classList.toggle("dim", over && !won.has(i));
     el.disabled = (over || aiTurn) && !minnie.editing;
     const r = Math.floor(i / 3) + 1, c = (i % 3) + 1;
     let label = `Row ${r}, column ${c}: ` + (top ? pieceName(top.size, top.owner) : "empty");
     if (under.length) label += ", over " + under.slice().reverse().map((p) => pieceName(p.size, p.owner)).join(" and ");
+    if (last && i === last.to) label += ", last move: to here";
+    if (last && i === last.from) label += ", last move: from here";
     if (isPicked) label += ", picked up";
     if (isSource) label += ", the piece to move";
     if (isTarget) label += `, best move: put a ${G.SIZE_NAMES[best.size]} piece here`;
@@ -129,6 +135,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${COLOR_CLASS[s]}"></span>${G.NAMES[s]} to move`;
 
   hintEl.textContent = hintText(minnie, state, player, over, !minnie.shouldShowBestMove(), aiTurn);
+  undoEl.disabled = !minnie.canUndo();
   turnEl.textContent = G.NAMES[G.symbolOf(G.other(player))] + "'s turn instead";
   turnEl.disabled = aiTurn;
   editEl.textContent = minnie.editing ? "Done" : "Edit board";
@@ -268,6 +275,7 @@ new MinnieMax({
         if (slot && !slot.disabled) tapSlot(minnie, slot);
       });
     }
+    undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => switchTurn(minnie));
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {

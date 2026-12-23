@@ -1,10 +1,10 @@
 # Gobblet Gobblers Helper
 
 1. Go here: https://bracketdash.github.io/gobblet/
-2. Play the game as normal: tap a piece (one in your hand, or one of yours on top of a stack), then the square it goes to. A bigger piece can cover a smaller one, anyone's. Tap a piece again to put it back. Orange goes first.
+2. Play the game as normal: tap a piece (one in your hand, or one of yours on top of a stack), then the square it goes to. A bigger piece can cover a smaller one, anyone's. Tap a piece again to put it back. Orange goes first. The last move is marked in yellow, where the piece was and where it went.
 3. See the best next move: the piece to play is ringed, and a faint, ringed piece shows where it goes, with a forced win (and how soon) when MinnieMax can see one.
 4. Pieces hidden under others show as small dots in the corner of their square, so you don't lose track of them.
-5. To match a game already in progress, tap Edit board. Tap a piece from either side, then a square to put it there; tap a square with nothing picked up to take its top piece off. Tap Done when the board matches yours. Switch whose turn it is at any time and undo moves.
+5. To match a game already in progress, tap Edit board. Tap a piece from either side, then a square to put it there; tap a square with nothing picked up to take its top piece off. Tap Done when the board matches yours. Switch whose turn it is at any time and undo moves (on a phone, with the arrow beside whose turn it is).
 6. Or play against MinnieMax: the control bar has a row for each player: P1 for Orange (who moves first) and P2 for Blue. Choose Low, Mid or High in one row and MinnieMax plays that side by itself, thinking that hard; Manual, the default, is you. *Highlight best move*, under the rows, shows you the best move on your turns; untick it to play on your own. Choose an effort in both rows to watch MinnieMax play itself.
 
 ## How it works
@@ -17,4 +17,4 @@ The suggestions come from [MinnieMax](https://github.com/bracketdash/minnie-max)
 
 [MinnieMax](https://bracketdash.github.io/minnie-max/) does the thinking, spots a draw by repetition and draws the control bar, and [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the pieces, the help window and the light / dark / system switch. Playset's utils plugin moves between squares with the arrow keys and finds every three in a row. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `gobblet.js` (the rules and scoring) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
-Tests: `npm install`, then `npm test`. `tests/gobblet.test.js` checks putting pieces down, covering, moving, what a lift reveals, wins, boards set by hand and old saves, checks every move's score against a plain search, and plays random games.
+Tests: `npm install`, then `npm test`. `tests/gobblet.test.js` checks that the last move is found in random games. It also checks putting pieces down, covering, moving, what a lift reveals, wins, boards set by hand and old saves, checks every move's score against a plain search, and plays random games.
