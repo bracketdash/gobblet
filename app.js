@@ -1,5 +1,5 @@
 const G = window.Gobblet;
-const STORAGE_KEY = "gobbletgobblershelper";
+const STORAGE_KEY = "gobbletgobblers";
 const COLOR_CLASS = { o: "ps-dot--orange", b: "ps-dot--blue" };
 
 const boardEl = document.getElementById("board");
@@ -322,7 +322,7 @@ build();
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
-  forceHighlight: "This helper is for finding good moves. It isn't a replacement for Gobblet Gobblers, so the best move always shows. To play without it, get the real game.",
+  forceHighlight: "This trainer is for finding good moves. It isn't a replacement for Gobblet Gobblers, so the best move always shows. To play without it, get the real game.",
   initialState: G.initialState(),
   getMoves: ({ state, player }) => G.getMoves(state, player),
   getNextState: ({ state, player, move }) => G.getNextState(state, player, move),

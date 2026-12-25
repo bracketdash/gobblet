@@ -1,4 +1,4 @@
-# Gobblet Gobblers Helper
+# Gobblet Gobblers Trainer
 
 1. Go here: https://bracketdash.github.io/gobblet/
 2. Play the game as normal: tap a piece (one in your hand, or one of yours on top of a stack), then the square it goes to. A bigger piece can cover a smaller one, anyone's. Tap a piece again to put it back. Orange goes first. The piece slides over, showing what it hid as it leaves. The last move is marked in yellow, where the piece was and where it went. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the pieces just change places.)
