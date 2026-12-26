@@ -11,6 +11,7 @@ const editEl = document.getElementById("edit");
 const clearEl = document.getElementById("clear");
 const handEls = { o: document.querySelector('.hand[data-owner="o"] .slots'), b: document.querySelector('.hand[data-owner="b"] .slots') };
 
+let tools = null;    // the buttons beside the board
 let scores = null;    // every move with its score, best first, for the position shown
 let picked = null;    // { from, size, owner }: the piece picked up, from the hand (-1) or a square
 let squares = [];
@@ -137,13 +138,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${COLOR_CLASS[s]}"></span>${G.NAMES[s]} to move`;
 
   hintEl.textContent = hintText(minnie, state, player, over, !minnie.shouldShowBestMove(), aiTurn);
-  undoEl.disabled = !minnie.canUndo();
-  turnEl.textContent = G.NAMES[G.symbolOf(G.other(player))] + "'s turn instead";
-  turnEl.disabled = aiTurn;
-  editEl.textContent = minnie.editing ? "Done" : "Edit board";
-  editEl.disabled = aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
-  clearEl.hidden = !minnie.editing;
+  tools?.show();
   keys.keep();
 }
 
@@ -171,40 +166,23 @@ function hintText(minnie, state, player, over, playing, aiTurn) {
 
 /* ---------- showing a move happen ---------- */
 
-/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
-const rate = () => window.AnimationSpeed?.rate() ?? 1;
-const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let played = null; // the move just tapped in, for animate()
-let seen = null;   // the last step drawn, so only a new move is animated
-let moving = [];   // the animations running now
+// The board is up to date before anything moves, so motion.stop() just leaves it as it is.
+const motion = Playset.motion();
 
-function run(el, frames, options) {
-  const a = el.animate(frames, { fill: "backwards", ...options });
-  a.playbackRate = rate();
-  moving.push(a);
-  return a;
-}
-
-/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
-function stopMoving() {
-  moving.forEach((a) => a.cancel());
-  moving = [];
-}
 
 /**
  * Show the last move happening: the piece slides from the hand or its old square, showing what it hid
  * there as it leaves, and covers what's on the new one as it lands. The board underneath is already up
  * to date. Only for a new move, not for Undo, editing or a reload.
  */
-function animate(minnie) {
-  const { history } = minnie;
-  const now = history[history.length - 1], before = history[history.length - 2];
-  if (now === seen) return; // only a setting changed
-  const isNew = !!before && before === seen, mine = played;
-  seen = now;
+function animate(minnie, { stepped, before }) {
+  if (!stepped) return; // only a setting changed
+  const mine = played;
   played = null;
-  stopMoving();
-  if (!isNew || isCalm()) return;
+  motion.stop();
+  if (!before || Playset.calm()) return;
+  const { history } = minnie;
   const move = mine || G.lastMove(history);
   if (!move) return; // the board was edited, or the turn handed over
   const s = G.symbolOf(before.player), SLIDE = 440;
@@ -217,7 +195,7 @@ function animate(minnie) {
   const from = move.from >= 0 ? squares[move.from] : slots[s].filter((el) => +el.dataset.size === move.size && el.classList.contains("used")).pop().firstChild;
   const a = middle(from), z = middle(piece), zoom = z.width / piece.offsetWidth; // Playset makes everything bigger on a big screen
   const size = move.from >= 0 ? 1 : a.width / z.width; // the pieces in hand are drawn smaller
-  run(piece, [
+  motion.run(piece, [
     { transform: `translate(${(a.x - z.x) / zoom}px, ${(a.y - z.y) / zoom}px) scale(${size})`, zIndex: 5 },
     { transform: "none", zIndex: 5 },
   ], { duration: SLIDE, easing: "ease-in-out" });
@@ -228,20 +206,17 @@ function animate(minnie) {
     const el = document.createElement("span");
     el.className = `ps-dot covered ${COLOR_CLASS[covered.owner]} size-${covered.size}`;
     squares[move.to].append(el);
-    const wait = run(el, [{ opacity: 1 }, { opacity: 1 }], { duration: SLIDE - 40, fill: "both" });
+    const wait = motion.run(el, [{ opacity: 1 }, { opacity: 1 }], { duration: SLIDE - 40, fill: "both" });
     wait.onfinish = wait.oncancel = () => el.remove();
-    run(under, [{ opacity: 0 }, {}], { delay: SLIDE, duration: 160 });
+    motion.run(under, [{ opacity: 0 }, {}], { delay: SLIDE, duration: 160 });
   }
-  minnie.minMoveTime = (SLIDE + 300) / rate(); // MinnieMax's next move waits for this one to play out
+  minnie.minMoveTime = (SLIDE + 300) / Playset.speed.rate(); // MinnieMax's next move waits for this one to play out
 }
 
 /* ---------- thinking ---------- */
 
 function think(minnie) {
-  scores = null;
-  render(minnie);
-  minnie.getSuggestions().then((moves) => {
-    if (!moves) return; // nothing to show, or the board has changed since
+  minnie.suggest((moves) => { // at once with none, then again with some to show
     scores = moves;
     render(minnie);
   });
@@ -330,10 +305,10 @@ new MinnieMax({
   isGameOver: ({ state }) => G.isOver(state),
   getStateKey: ({ state, player }) => state.b + player,
   isValidState: ({ state }) => !!state && G.isBoard(state.b),
-  onChange: ({ minnie }) => {
+  onChange: ({ minnie, ...change }) => {
     if (!minnie.editing) picked = null; // the board was redrawn, so a picked-up piece goes back
     think(minnie);
-    animate(minnie);
+    animate(minnie, change);
   },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
@@ -346,15 +321,18 @@ new MinnieMax({
         if (slot && !slot.disabled) tapSlot(minnie, slot);
       });
     }
-    undoEl.addEventListener("click", () => minnie.undo());
-    turnEl.addEventListener("click", () => switchTurn(minnie));
-    editEl.addEventListener("click", stopMoving);
-    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
-    clearEl.addEventListener("click", () => {
-      if (!minnie.editing) return;
-      minnie.editing.state.b = G.initialState().b;
-      picked = null;
-      render(minnie);
+    editEl.addEventListener("click", motion.stop);
+    tools = MinnieMax.bindTools(minnie, {
+      undo: undoEl, turn: turnEl, edit: editEl, clear: clearEl,
+      turnText: (player) => G.NAMES[G.symbolOf(player)] + "'s turn instead",
+      onTurn: () => switchTurn(minnie),
+      onEdit: () => startEditing(minnie),
+      onDone: () => stopEditing(minnie),
+      onClear() {
+        minnie.editing.state.b = G.initialState().b;
+        picked = null;
+      },
+      onDraft: () => render(minnie),
     });
     window.GobbletApp = {
       minnie, play,
